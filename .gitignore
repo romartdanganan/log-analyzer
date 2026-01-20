@@ -1,0 +1,19 @@
+# Build artifacts
+parser/build/
+*.o
+*.exe
+*.out
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+
+# IDE
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
