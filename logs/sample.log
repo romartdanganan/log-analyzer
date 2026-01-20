@@ -1,0 +1,10 @@
+2024-01-21 10:00:01 INFO Server started on port 8080
+2024-01-21 10:00:15 INFO User 'john_doe' logged in
+2024-01-21 10:01:23 ERROR Database connection failed: timeout
+2024-01-21 10:01:24 INFO Retrying database connection...
+2024-01-21 10:01:25 INFO Database connection established
+2024-01-21 10:05:44 WARN High memory usage detected: 85%
+2024-01-21 10:10:12 ERROR Failed to process request: invalid token
+2024-01-21 10:15:33 INFO Request processed successfully
+2024-01-21 10:20:45 error Null pointer exception in module 'auth'
+2024-01-21 10:25:11 INFO System health check: OK
