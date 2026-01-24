@@ -78,14 +78,55 @@ Analyze a log file for errors.
   "log_file": "sample.log"
 }
 ```
+## Running with Docker
 
+**Prerequisites:**
+- Docker Desktop installed and running
+
+**Quick Start:**
+```bash
+# Build containers (first time only)
+docker compose build
+
+# Run the system
+docker compose up
+
+# In a new terminal, test the API
+python test_api.py
+```
+
+**Useful Docker commands:**
+```bash
+# Run in background (detached mode)
+docker compose up -d
+
+# View logs
+docker compose logs -f api
+
+# Stop containers
+docker compose down
+
+# Rebuild after code changes
+docker compose down -v
+docker compose build --no-cache
+docker compose up
+
+# Execute commands inside containers
+docker exec -it log-analyzer-api bash
+docker exec -it log-analyzer-parser sh
+```
+
+**Architecture:**
+- API container (Python/Flask) - Orchestrates requests
+- Parser container (C/GCC) - High-performance log parsing
+- Shared volumes for logs and compiled binaries
 ## Roadmap
 
 - [ ] Multi-threading in C parser for parallel processing
 - [ ] Redis caching for repeated queries
 - [ ] WebSocket support for real-time streaming
 - [ ] Machine learning anomaly detection
-- [ ] Docker containerization
+- [X] Docker containerization
 - [ ] Prometheus metrics export
 
 ## Performance
