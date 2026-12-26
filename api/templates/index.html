@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log analyzer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f7f6f2, #171917);
+    --card: light-dark(#ffffff, #212421);
+    --text: light-dark(#23291f, #e9ebe4);
+    --quiet: light-dark(#5e6659, #a7aea1);
+    --line: light-dark(#dcded5, #383d37);
+    --error: light-dark(#b3402a, #ee8b74);
+    --action: light-dark(#2f5d43, #8fc7a5);
+    --on-action: light-dark(#ffffff, #14201a);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 60rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; }
+  h2 { font-size: 1.1rem; margin: 2.2rem 0 .7rem; }
+  p { margin: 0; }
+  .quiet { color: var(--quiet); }
+  .drop { margin-top: 1.5rem; padding: 1.4rem; background: var(--card); border: 2px dashed var(--line);
+          border-radius: 10px; display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: center; }
+  .drop.over { border-color: var(--action); }
+  button, .pick { font: inherit; padding: .5rem 1rem; border-radius: 7px; cursor: pointer;
+                  border: 1px solid var(--line); background: var(--page); color: var(--text); }
+  .pick { background: var(--action); border-color: var(--action); color: var(--on-action); }
+  button:focus-visible, .pick:focus-within { outline: 3px solid var(--action); outline-offset: 2px; }
+  .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #status { margin-top: 1rem; min-height: 1.5rem; }
+  #status.bad { color: var(--error); }
+  .summary { font-size: 1.35rem; line-height: 1.4; }
+  .summary strong { color: var(--error); }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 170px; border-bottom: 1px solid var(--line); }
+  .hour { flex: 1; min-width: 3px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
+  .hour span { font-size: .8rem; }
+  .bar { background: var(--error); border-radius: 3px 3px 0 0; }
+  .axis { display: flex; justify-content: space-between; font-size: .85rem; margin-top: .3rem; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--quiet); font-size: .9rem; }
+  th, td { padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: .88rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>What went wrong in this log?</h1>
+  <p class="quiet">Pick a log file to see how many errors it has, which ones keep repeating and when they happened.</p>
+
+  <div class="drop" id="drop">
+    <label class="pick">Choose a log file<input type="file" id="file"></label>
+    <span class="quiet">or drop one here, up to {{ max_mb }} MB. Or try:</span>
+    <span id="examples"></span>
+  </div>
+  <p id="status" role="status"></p>
+
+  <div id="report" hidden>
+    <p class="summary" id="summary"></p>
+    <section id="hours-section">
+      <h2>Errors by hour</h2>
+      <div class="chart" id="chart" role="img"></div>
+      <div class="axis quiet"><span id="from"></span><span id="to"></span></div>
+    </section>
+    <section id="groups-section">
+      <h2>Most common errors</h2>
+      <div class="scroll"><table>
+        <thead><tr><th class="number">Times</th><th>Error</th><th class="number">First line</th><th class="number">Last line</th></tr></thead>
+        <tbody id="groups"></tbody>
+      </table></div>
+    </section>
+    <section id="lines-section">
+      <h2 id="lines-title"></h2>
+      <div class="scroll"><table>
+        <thead><tr><th class="number">Line</th><th>Text</th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const count = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+  // Log text is always added with textContent, so HTML inside a log can't run on this page.
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function row(...cells) {
+    const tr = element("tr");
+    for (const cell of cells) {
+      const isNumber = typeof cell === "number";
+      const td = element("td", isNumber ? cell.toLocaleString() : undefined, isNumber ? "number" : "");
+      if (!isNumber) td.append(element("code", cell));
+      tr.append(td);
+    }
+    return tr;
+  }
+
+  function show(report) {
+    const errors = report.error_count;
+    $("summary").replaceChildren(
+      element("strong", errors ? count(errors, "error") : "No errors"),
+      ` in ${count(report.total_lines, "line")} of ${report.log_file}` +
+      (report.levels.warn ? `, and ${count(report.levels.warn, "warning")}.` : "."));
+
+    const hours = report.hours;
+    const most = Math.max(...hours.map(h => h.errors), 0);
+    $("hours-section").hidden = hours.length < 2 || most === 0;
+    $("chart").replaceChildren(...hours.map(h => {
+      const column = element("div", undefined, "hour");
+      column.title = `${h.hour}: ${count(h.errors, "error")} in ${count(h.lines, "line")}`;
+      if (hours.length <= 24) column.append(element("span", h.errors));
+      const bar = element("div", undefined, "bar");
+      bar.style.height = `${h.errors / (most || 1) * 85}%`;
+      column.append(bar);
+      return column;
+    }));
+    if (hours.length) {
+      const worst = hours.reduce((a, b) => b.errors > a.errors ? b : a);
+      $("chart").setAttribute("aria-label", `Errors in each hour. The worst was ${worst.hour}, with ${worst.errors}.`);
+      $("from").textContent = hours[0].hour;
+      $("to").textContent = hours.at(-1).hour;
+    }
+
+    $("groups-section").hidden = $("lines-section").hidden = errors === 0;
+    $("groups").replaceChildren(...report.groups.map(g => row(g.count, g.pattern, g.first_line, g.last_line)));
+    $("lines-title").textContent = report.errors.length < errors
+      ? `First ${report.errors.length} error lines` : "Every error line";
+    $("lines").replaceChildren(...report.errors.map(e => row(e.line, e.text)));
+    $("report").hidden = false;
+  }
+
+  let latest = 0;
+  async function analyze(options) {
+    const mine = ++latest;
+    $("status").className = "";
+    $("status").textContent = "Reading the log…";
+    let problem = "";
+    try {
+      const response = await fetch("/analyze", { method: "POST", ...options });
+      const body = await response.json();
+      if (mine !== latest) return;
+      if (response.ok) show(body); else problem = body.error;
+    } catch {
+      problem = "Couldn't reach the server. Check it's still running.";
+    }
+    if (mine !== latest) return;
+    if (problem) $("report").hidden = true;
+    $("status").className = problem ? "bad" : "";
+    $("status").textContent = problem;
+  }
+
+  function upload(file) {
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    analyze({ body: form });
+  }
+
+  $("file").addEventListener("change", event => { upload(event.target.files[0]); event.target.value = ""; });
+  const drop = $("drop");
+  addEventListener("dragover", event => { event.preventDefault(); drop.classList.add("over"); });
+  addEventListener("dragleave", event => { if (!event.relatedTarget) drop.classList.remove("over"); });
+  addEventListener("drop", event => {
+    event.preventDefault();
+    drop.classList.remove("over");
+    upload(event.dataTransfer.files[0]);
+  });
+
+  fetch("/logs").then(response => response.json()).then(({ logs }) => {
+    for (const name of logs) {
+      const button = element("button", name);
+      button.addEventListener("click", () => analyze({
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ log_file: name }),
+      }));
+      $("examples").append(button, " ");
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>

@@ -1,34 +1,8 @@
 services:
-  
   api:
-    build:
-      context: ./api
-      dockerfile: Dockerfile
-    
-    container_name: log-analyzer-api
-    
+    build: .
     ports:
       - "5000:5000"
-    
     volumes:
-      - ./logs:/app/logs
-      - parser-binaries:/app/parser
-    
-    depends_on:
-      - parser
-
-  parser:
-    build:
-      context: ./parser
-      dockerfile: Dockerfile
-    
-    container_name: log-analyzer-parser
-    
-    volumes:
-      - ./logs:/app/logs
-      - parser-binaries:/app/build
-    
-    command: tail -f /dev/null
-
-volumes:
-  parser-binaries:
+      # Drop your own log files in ./logs and they show up on the page
+      - ./logs:/app/logs:ro

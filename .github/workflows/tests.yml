@@ -1,0 +1,31 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Build the parser with memory checks on
+        run: make -C parser clean debug
+      - run: pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - name: Check the running service
+        run: |
+          curl --retry 10 --retry-delay 1 --retry-all-errors --fail http://localhost:5000/health
+          curl --fail http://localhost:5000/analyze --json '{"log_file": "sample.log"}' | grep '"error_count":3'
