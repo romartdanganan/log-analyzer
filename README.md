@@ -1,4 +1,4 @@
-# Log analyzer
+# Log analyser
 
 Give it a log file and it tells you what went wrong: how many errors there are, which ones keep repeating, and when they happened. A small C program does the reading, and a Python (Flask) API runs it and serves a web page.
 

@@ -1,5 +1,5 @@
 """
-Log analyzer API
+Log analyser API
 
 Takes a log file, runs the C parser on it and returns the report as JSON.
 Also serves the web page at /, which uses the same API.
@@ -84,7 +84,7 @@ def list_logs():
 @app.post("/analyze")
 def analyze():
     """
-    Analyze a log file. Send either:
+    Analyse a log file. Send either:
       - a file upload in a form field called "file", or
       - JSON naming a file in the logs folder: {"log_file": "sample.log"}
     """
