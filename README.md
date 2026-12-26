@@ -1,140 +1,69 @@
-# Log Analyzer
+# Log analyzer
 
-A high-performance log analysis system combining C's speed for parsing with Python's flexibility for API orchestration.
+Send the name of a log file to a web API, and get back every line that has an error in it. A small C program does the reading, and a Python (Flask) API runs it and returns the result as JSON.
 
-## Architecture
 ```
-┌─────────────┐         ┌──────────────┐         ┌─────────────┐
-│   Client    │ ──HTTP─→│  Python API  │ ──exec─→│  C Parser   │
-│  (Browser)  │←─ JSON──│   (Flask)    │←─stdout─│   (Native)  │
-└─────────────┘         └──────────────┘         └─────────────┘
+client  ->  Python API (Flask)  ->  C parser  ->  log file
 ```
 
-## Why C for Parsing?
+## Why C for the reading
 
-- **10-100x faster** file I/O compared to Python
-- **Zero GC pauses** - consistent performance
-- **Low memory footprint** - processes files larger than RAM
+Reading is the slow part, so it's the part written in C. On a 499 MB log file the C parser took about 0.5 seconds, and the same loop in Python took about 2.5 seconds, so C was close to 5 times faster. Both read one line at a time, so memory use stays small however big the file is.
 
-## Project Structure
-```
-log-analyzer/
-├── api/           # Python Flask REST API
-├── parser/        # C-based log parser
-│   ├── src/       # C source files
-│   └── build/     # Compiled binaries
-├── logs/          # Sample log files
-└── test_api.py    # Integration tests
-```
+## Run it
 
-## Getting Started
+You need Docker.
 
-### Prerequisites
-
-- GCC compiler (MinGW on Windows)
-- Python 3.8+
-
-### Build & Run
-
-**1. Compile the C parser:**
 ```bash
-cd parser
-gcc -Wall -Wextra -O2 src/parser.c -o build/parser.exe  # Windows
-cd ..
+docker compose build
+docker compose up
 ```
 
-**2. Set up Python API:**
-```bash
-cd api
-python -m venv venv
-.\venv\Scripts\activate  # Windows
-pip install -r requirements.txt
-python main.py
-```
+Then, in another terminal:
 
-**3. Test the system:**
 ```bash
+pip install requests
 python test_api.py
 ```
 
-## API Endpoints
+To use the parser on its own, you only need GCC and Make:
 
-### `POST /analyze`
-
-Analyze a log file for errors.
-
-**Request:**
-```json
-{
-  "log_file": "sample.log"
-}
+```bash
+cd parser
+make
+make run
 ```
 
-**Response:**
+## The API
+
+`POST /analyze` with the name of a file in `logs/`:
+
+```json
+{ "log_file": "sample.log" }
+```
+
+It returns the parser's output:
+
 ```json
 {
   "success": true,
-  "output": "=== Parsing Complete ===\nErrors found: 3",
-  "log_file": "sample.log"
+  "log_file": "sample.log",
+  "environment": "Docker",
+  "output": "=== C Parser Started ===\n[ERROR] Line 3: ..."
 }
 ```
-## Running with Docker
 
-**Prerequisites:**
-- Docker Desktop installed and running
+`GET /` says whether the service is running.
 
-**Quick Start:**
-```bash
-# Build containers (first time only)
-docker compose build
+## Limits
 
-# Run the system
-docker compose up
+- It looks for the words `ERROR` and `error`, and nothing cleverer.
+- It's a learning project that runs Flask's debug server, so don't put it on the open internet.
 
-# In a new terminal, test the API
-python test_api.py
-```
+## What's where
 
-**Useful Docker commands:**
-```bash
-# Run in background (detached mode)
-docker compose up -d
-
-# View logs
-docker compose logs -f api
-
-# Stop containers
-docker compose down
-
-# Rebuild after code changes
-docker compose down -v
-docker compose build --no-cache
-docker compose up
-
-# Execute commands inside containers
-docker exec -it log-analyzer-api bash
-docker exec -it log-analyzer-parser sh
-```
-
-**Architecture:**
-- API container (Python/Flask) - Orchestrates requests
-- Parser container (C/GCC) - High-performance log parsing
-- Shared volumes for logs and compiled binaries
-## Roadmap
-
-- [ ] Multi-threading in C parser for parallel processing
-- [ ] Redis caching for repeated queries
-- [ ] WebSocket support for real-time streaming
-- [ ] Machine learning anomaly detection
-- [X] Docker containerization
-- [ ] Prometheus metrics export
-
-## Performance
-
-Current benchmarks (1GB log file):
-- C Parser: ~2.5 seconds
-- Python equivalent: ~45 seconds
-
-## License
-
-MIT
+| Folder | What it holds |
+| :-- | :-- |
+| `parser/` | The C program |
+| `api/` | The Flask API |
+| `logs/` | A sample log file |

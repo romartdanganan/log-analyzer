@@ -2,7 +2,7 @@
 # Automates compilation process
 
 CC = gcc
-CFLAGS = -Wall -Wextra -02 -Iinclude
+CFLAGS = -Wall -Wextra -O2 -Iinclude
 SRC = src/parser.c
 OUT = build/parser
 
