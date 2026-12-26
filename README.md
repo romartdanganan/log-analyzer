@@ -52,7 +52,7 @@ It's about 2.6 times faster than Python here. Both versions count levels, group 
 | C | 0.80 s | 251 MB per second |
 | Python | 2.11 s | 95 MB per second |
 
-Median of 3 runs on a 4-core Linux machine. The Python version is simpler and only reads one log format, so the gap would be wider if it did everything the C one does. Try it with `python tools/benchmark.py`.
+Median of 3 runs on a 4-core Linux machine. The Python version is simpler and only reads one log format, so the comparison leans in its favour. To run it yourself: `make -C parser`, then `python tools/benchmark.py`.
 
 ## The API
 

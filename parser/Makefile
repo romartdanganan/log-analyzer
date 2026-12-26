@@ -8,9 +8,7 @@ CFLAGS = -std=c11 -Wall -Wextra -O2
 SRC = src/parser.c
 OUT = build/parser
 
-all: $(OUT)
-
-$(OUT): $(SRC)
+all:
 	mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) -o $(OUT)
 
